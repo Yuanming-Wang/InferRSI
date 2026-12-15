@@ -36,7 +36,7 @@ a resumed session rebuilds the rule from the plan and never from the file.
 
 | Field | Rule |
 | --- | --- |
-| `id` | `ucb`, the only accepted policy. |
+| `id` | `ucb` for the original rule, or `ucb-recent` for the experimental cap described below. |
 | `mechanisms` | At least one, each once, with a lowercase `id` and a list of distinct `skills` ids. The list order breaks ties and sequences the first attempts. `skills` is shown to the Agent in each decision; the policy does not resolve it. |
 | `plateau` | `window` (integer ≥ 1) and `epsilon` (0 ≤ ε < 1) of the rule that hands the search to the policy. |
 | `attempt_cap` | Positive integer: attempts admitted under the policy before only `final` remains. At least one per declared mechanism. |
@@ -116,6 +116,23 @@ declaration order, then picks the highest
 ties, where `N` is the number of conclusive attempts of the epoch and `n` the
 mechanism's. UCB draws no random number: every decision is reproduced from the
 frozen policy and the retained rounds when the session is reloaded.
+
+### Optional pause after a zero reward
+
+Set `"id": "ucb-recent"` before starting a new session to test whether an
+early win is masking a later stall. After a conclusive attempt earns zero,
+only that mechanism uses zero in place of its mean for the next decision.
+Its exploration bonus, eligibility and tie order stay the same.
+For example, a 20% gain followed by a rejected change has a mean reward of
+0.10. Only the exploration bonus then contributes to this mechanism's score.
+It can still be selected, for example when it is the only feasible option.
+
+The next conclusive attempt replaces this decision context. Trying another
+mechanism restores the first one's mean even if that alternative fails.
+An inconclusive attempt leaves the context unchanged. An epoch reset clears
+it. Status and summary show `mean_suspended` beside the original mean in this
+mode. A noisy rejection can temporarily demote a productive direction, so
+compare verified final results as well as the number of switches.
 
 ## Reward, statistics and epochs
 
@@ -221,7 +238,7 @@ and are not device evidence.
   modelled, and no exclusion happens without recorded evidence. A feasibility
   clarification is not modelled either: a direction leaves the available set only
   through a recorded exclusion.
-- Only the UCB rule is selectable. The `uniform` and `agent` rules of the RFC's
+- Both selectable rules use UCB. The `uniform` and `agent` rules of the RFC's
   device comparison need their own scope decision, as does any way of continuing
   one settled history under several rules.
 - The policy starts no process and changes no budget. Time, rounds and the

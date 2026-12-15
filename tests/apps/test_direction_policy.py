@@ -319,6 +319,22 @@ def test_ucb_initializes_every_mechanism_then_follows_the_index(task, tmp_path, 
     assert policy["effective_exposures"] == 1
 
 
+def test_recent_ucb_reloads_the_last_miss_without_losing_the_incumbent(task, tmp_path, capsys):
+    root = _armed(task, tmp_path, capsys, id="ucb-recent", attempt_cap=5, alpha=0.01)
+    for factor in (1.8, 1.5, 1.5):
+        _directed(root, factor, capsys)
+    assert _status(root, capsys)["direction_policy"]["receipt"]["mechanism_id"] == "reuse"
+    _directed(root, 1.5, capsys)
+    view = _status(root, capsys)
+    policy = view["direction_policy"]
+    assert view["best"]["score"] == 1.8
+    assert policy["policy"] == "ucb-recent" and policy["receipt"]["mechanism_id"] == "fusion"
+    assert policy["arms"][0] == {**_arm("reuse", 2, 1 - 1.5 / 1.8), "mean_suspended": True}
+    _diagnose(root, capsys, bottleneck="different")
+    reset = _status(root, capsys)["direction_policy"]
+    assert reset["epoch"] == 1 and not any(a["mean_suspended"] for a in reset["arms"])
+
+
 def test_failed_candidates_earn_zero_and_infrastructure_failures_nothing(
     task, tmp_path, capsys, monkeypatch,
 ):

@@ -473,6 +473,38 @@ def test_round_robin_counts_its_own_choices_when_ucb_favors_one_mechanism():
     assert [row["mechanism_id"] for row in report["round_robin_replay"]] == IDS * 2
 
 
+def test_recent_ucb_suspends_only_the_last_miss_and_replays_it():
+    policy = _frozen(id="ucb-recent", alpha=0.01)
+    assert policy["config_sha256"] != _frozen(alpha=0.01)["config_sha256"]
+    plan = {policy_module.POLICY_KEY: policy, "selection": {"direction": "maximize"},
+            "round_limit": 11}
+    state = _state()
+    direction = _drive(policy, state, plan, [
+        ("completed", "adopted", 2.0),
+        ("completed", "not_better_than_best", 1.0),
+        ("completed", "not_better_than_best", 1.0),
+        ("infrastructure_failure", "not_eligible", None),
+        ("candidate_failure", "not_eligible", None)])
+    policy_module.verify(state, plan)
+    report = policy_module.report(direction, policy, state)
+    # An inconclusive attempt leaves the win in place. The next real miss costs a probe.
+    assert [row["mechanism_id"] for row in report["sequence"]] == IDS + ["reuse", "reuse"]
+    assert direction["receipt"]["mechanism_id"] == "fusion"
+    assert report["arms"][0]["mean_reward"] == 0.25
+    assert report["arms"][0]["mean_suspended"]
+    assert direction["receipt"]["scores"]["reuse"] == pytest.approx(0.01 * math.sqrt(math.log(5)))
+    edited = json.loads(json.dumps(state))
+    edited[policy_module.STATE_KEY]["last_miss"] = None
+    with pytest.raises(ValueError, match="statistics differ"):
+        policy_module.verify(edited, plan)
+    policy_module.attribute(direction, "fusion", 0.0)
+    assert policy_module.decide(policy, direction, 10)["mechanism_id"] == "reuse"
+    state["reference_epoch"] = 1
+    policy_module.sync(direction, policy, _ties(state, 9))
+    assert direction["last_miss"] is None
+    assert direction["receipt"]["kind"] == "initialization"
+
+
 def test_report_replays_round_robin_under_the_observed_available_sets():
     policy = _frozen()
     state = _state()

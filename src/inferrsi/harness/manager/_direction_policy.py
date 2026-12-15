@@ -60,8 +60,8 @@ def validate(document) -> dict:
                          "plateau and attempt_cap, and no other field")
     if type(document["schema_version"]) is not int or document["schema_version"] != 1:
         raise ValueError("Unsupported direction policy schema")
-    if document["id"] != "ucb":
-        raise ValueError("Only the ucb direction policy is supported")
+    if document["id"] not in ("ucb", "ucb-recent"):
+        raise ValueError("The direction policy must be ucb or ucb-recent")
     mechanisms = document["mechanisms"]
     if not isinstance(mechanisms, list) or not mechanisms:
         raise ValueError("Declare at least one mechanism")
@@ -89,7 +89,7 @@ def validate(document) -> dict:
         raise ValueError("The attempt cap must be a positive integer")
     if cap < len(ids):
         raise ValueError("The attempt cap must allow at least one attempt per declared mechanism")
-    config = {"schema_version": 1, "id": "ucb",
+    config = {"schema_version": 1, "id": document["id"],
               "mechanisms": [{"id": item["id"], "skills": list(item["skills"])}
                              for item in mechanisms],
               "plateau": {"window": plateau["window"], "epsilon": float(plateau["epsilon"])},
@@ -125,6 +125,11 @@ def frozen(plan: dict) -> dict | None:
     return freeze(validate({key: receipt[key] for key in _FIELDS if key in receipt}))
 
 
+def _empty_statistics(policy: dict) -> dict:
+    arms = {item["id"]: {"pulls": 0, "reward": 0.0} for item in policy["mechanisms"]}
+    return {"arms": arms, "last_miss": None} if policy["id"] == "ucb-recent" else {"arms": arms}
+
+
 def initial(policy: dict, state: dict, phase: str) -> dict:
     """Start empty statistics: pre-checkpoint rounds give context, not reward attribution."""
     diagnoses = state.get("diagnoses") or []
@@ -134,8 +139,7 @@ def initial(policy: dict, state: dict, phase: str) -> dict:
         "bottleneck": diagnoses[-1].get("bottleneck") if diagnoses else None,
         "reference_epoch": state.get("reference_epoch"),
         "resets": [], "plateau": None, "receipt": None, "exclusions": [], "stop": None,
-        "arms": {mechanism["id"]: {"pulls": 0, "reward": 0.0}
-                 for mechanism in policy["mechanisms"]},
+        **_empty_statistics(policy),
         "decisions": [],
     }
 
@@ -194,8 +198,9 @@ def binding(state: dict, number: int, diagnosis_id) -> dict:
             "incumbent": state["best"]["sha256"]}
 
 
-def _index(arm: dict, total: int, alpha: float) -> float:
-    return arm["reward"] / arm["pulls"] + alpha * math.sqrt(2 * math.log(1 + total) / arm["pulls"])
+def _index(arm: dict, total: int, alpha: float, suspend_mean: bool) -> float:
+    mean = 0.0 if suspend_mean else arm["reward"] / arm["pulls"]
+    return mean + alpha * math.sqrt(2 * math.log(1 + total) / arm["pulls"])
 
 
 def selection_stream(seed: int, epoch: int, number: int) -> random.Random:
@@ -245,7 +250,11 @@ def decide(policy: dict, direction: dict, number: int, ties=None, available=None
             item for item in available if arms[item]["pulls"] == 0))
     else:
         total = sum(arm["pulls"] for arm in arms.values())
-        scores = {item: _index(arms[item], total, policy["alpha"]) for item in available}
+        # A missed direction retains its exploration bonus. Its next conclusive
+        # alternative restores the full mean without erasing any past rewards.
+        missed = direction.get("last_miss")
+        scores = {item: _index(arms[item], total, policy["alpha"], item == missed)
+                  for item in available}
         decision.update(
             kind="score_based", scores=scores,
             mechanism_id=max(available, key=lambda item: (scores[item], -order[item])))
@@ -266,8 +275,7 @@ def sync(direction: dict, policy: dict, ties: dict) -> dict:
         direction["epoch"] += 1
         direction.update(bottleneck=ties["bottleneck"],
                          reference_epoch=ties["reference_epoch"], receipt=None, stop=None)
-        for arm in direction["arms"].values():
-            arm.update(pulls=0, reward=0.0)
+        direction.update(_empty_statistics(policy))
         # The reset keeps its evidence: the diagnosis or reference epoch that started it.
         direction["resets"].append({
             "epoch": direction["epoch"], "round": ties["round"],
@@ -325,6 +333,8 @@ def attribute(direction: dict, mechanism_id: str, value: float) -> None:
     arm = direction["arms"][mechanism_id]
     arm["pulls"] += 1
     arm["reward"] += value
+    if "last_miss" in direction:
+        direction["last_miss"] = mechanism_id if value == 0 else None
 
 
 def settle(direction: dict, record: dict, metric: str) -> None:
@@ -437,7 +447,7 @@ def verify(state: dict, plan: dict) -> None:
     removed = {item["receipt"]: item for item in exclusions}
     declared, excluded = order_of(policy), set()
     replay = {"session_id": direction["session_id"], "epoch": 0, "decisions": [],
-              "arms": {key: {"pulls": 0, "reward": 0.0} for key in declared}}
+              **_empty_statistics(policy)}
     hit = plateau(policy, state["rounds"], plan["selection"]["direction"])
     if (digest(direction.get("plateau")) != digest(hit)
             or (hit is None) != (direction["phase"] == ARMED)):
@@ -448,8 +458,7 @@ def verify(state: dict, plan: dict) -> None:
         if item["epoch"] == replay["epoch"] + 1:
             replay["epoch"] += 1
             excluded.clear()
-            for arm in replay["arms"].values():
-                arm.update(pulls=0, reward=0.0)
+            replay.update(_empty_statistics(policy))
         available = [key for key in declared if key not in excluded]
         if not available:
             raise ValueError("Direction decision has no available mechanism")
@@ -474,7 +483,9 @@ def verify(state: dict, plan: dict) -> None:
                 if any(tied.get(key) != value for key, value in feedback.items()):
                     raise ValueError("Direction feedback differs from the retained round")
                 number += 1
-    if replay["epoch"] != direction["epoch"] or replay["arms"] != arms:
+    if (replay["epoch"] != direction["epoch"] or replay["arms"] != arms
+            or ("last_miss" in replay) != ("last_miss" in direction)
+            or replay.get("last_miss") != direction.get("last_miss")):
         raise ValueError("Direction statistics differ from the retained rounds")
     if direction["phase"] != ARMED and number != len(state["rounds"]) + 1:
         raise ValueError("Direction rounds differ from the retained decisions")
@@ -509,12 +520,16 @@ def verify(state: dict, plan: dict) -> None:
 
 
 def _arms(direction: dict, policy: dict) -> list:
-    return [{"id": mechanism["id"], "skills": mechanism["skills"],
-             "pulls": direction["arms"][mechanism["id"]]["pulls"],
-             "mean_reward": (direction["arms"][mechanism["id"]]["reward"]
-                             / direction["arms"][mechanism["id"]]["pulls"]
-                             if direction["arms"][mechanism["id"]]["pulls"] else None)}
-            for mechanism in policy["mechanisms"]]
+    result = []
+    for mechanism in policy["mechanisms"]:
+        arm = direction["arms"][mechanism["id"]]
+        pulls = arm["pulls"]
+        entry = {**mechanism, "pulls": pulls,
+                 "mean_reward": arm["reward"] / pulls if pulls else None}
+        if "last_miss" in direction:
+            entry["mean_suspended"] = mechanism["id"] == direction["last_miss"]
+        result.append(entry)
+    return result
 
 
 def view(direction: dict, policy: dict, state: dict, metric: str) -> dict:
