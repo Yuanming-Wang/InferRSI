@@ -1,0 +1,9 @@
+/inputs/
+/out/
+/private/
+__pycache__/
+*.pyc
+.env
+*.key
+*.pem
+*.zip
