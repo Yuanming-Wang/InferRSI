@@ -1,0 +1,202 @@
+{
+  "campaign": "metax-c550-glm54-direction-v1",
+  "status": "calibration plan only; no execution or model grant",
+  "upstream_git": "8f57ac6f0388fb48448ef40d0a462af48454a938",
+  "runtime_driver_git": "e2623864585f9d02275d8a22faf6dfeb0c5bcbdf",
+  "model": "GLM-5.4",
+  "hardware": "MetaX C550 x1, MACA 3.10.2.6",
+  "task_sha256": "e07ad9336a5d1eb5aabd3b1ed3cc389367705da423ed87fe17f8386989d7549f",
+  "port_patch_sha256": "b8f1209480f00193339c675757200192800bb092a445e27bf2326898be7529d1",
+  "policy_sha256": "e3c092bc42f9682a5b1d17bdda9b8fef3d427347ab8c01dc72fd8f2d1168ce0c",
+  "source_files_sha256": {
+    "baseline.py": "21c9ae912902a10fcbb39ecebbc49fa715d33ec9cad72296f651793cfe10a217",
+    "benchmark.py": "79be7c3830ceefdbd5bb8a28d89aeb2102d5aa5e312f9da52dfa8982ba0a9cc7",
+    "LICENSE": "50e6751797c50dedd75ef1b8a0d9e42f5f8472e9fbce91f34718e9f97b0c780a",
+    "NOTICE.md": "8b91807a93cd3839d4328aab733f82931cb1aa222627f6d5c98b22dfdd563966",
+    "reference.py": "329d5f3889b9d136f5436c2d6901067831b94dc028476bb9a0875bb829764901",
+    "task.json": "e07ad9336a5d1eb5aabd3b1ed3cc389367705da423ed87fe17f8386989d7549f",
+    "TASK.md": "e9a03e3547bbad7cf861961e6d5194db52bf3a5077462f2514a1ab4ae18e51da",
+    "workload.py": "1db0019dc53d0e70486e6ac6e343a6cc3814b851f0906a0eb0dc9fc57c5b0cda"
+  },
+  "edit_catalog_sha256": "055685d49476fa69b0bbc71febe89104a864196ebd289c733556730f5db7c87e",
+  "paired_order_sha256": "f9495f492da184d40a70567b7f10652100e0f04c366f0a03cdd381afa9acb314",
+  "schedule_seed": 1527,
+  "directions": {
+    "T": "time-mod",
+    "Q": "qk-rope",
+    "M": "mlp-residual"
+  },
+  "branch": {
+    "checkpoint_sha256": "dfb52d2ec3b49154e48c7eda885972d4308d9fe42d77cb2a83686b20032b4b94",
+    "ordered_rows_sha256": "6414c76727318cb8bf3fe86d3080fb5b8b329ae55afd7fcbe93c83f38e1e290c",
+    "epoch": "original-v1",
+    "window": [
+      5,
+      6,
+      7
+    ],
+    "before": "dccfbd1a465b4ae3a60783e2cb69611e10f534b676c84ef6053d288b137b3007",
+    "incumbent": "dccfbd1a465b4ae3a60783e2cb69611e10f534b676c84ef6053d288b137b3007"
+  },
+  "calibration_candidate": "fc3fbcc24635f7bf9afe71d283babe660dcc29896095e800a164b29656224329",
+  "epsilon": "max(0.01, 19th ascending absolute relative error from 20 matched A/A pairs), stop on shifted plateau",
+  "target_latency_reduction": 0.3,
+  "quality": "all five cases; original task tolerances",
+  "cpu_threads": 6,
+  "warmups_pairs_samples": {
+    "search": [
+      2,
+      4,
+      3
+    ],
+    "confirmation": [
+      2,
+      4,
+      3
+    ],
+    "final": [
+      3,
+      8,
+      5
+    ]
+  },
+  "groups": 24,
+  "arm_order": "plan/paired-order.csv",
+  "input_seed": "200000000 + 100000*g + 10000*k; g=1..24, k=0..7 search, 8 confirmation, 9 final",
+  "selection_seed": "1527000 + g",
+  "round_mode": "up_to",
+  "post_plateau_attempts": 8,
+  "retry_limit_per_round": 1,
+  "max_in_flight": 1,
+  "seconds_search": 1800,
+  "seconds_held_out": 240,
+  "cap_standard_points": 24,
+  "reserve_standard_points": 24,
+  "weights_per_100k": {
+    "input_including_cached_once": 46,
+    "output_including_reasoning_once": 160
+  },
+  "proposed_enforced_token_bounds": {
+    "input_total": 6000,
+    "output_total": 13000,
+    "client_verified": false
+  },
+  "on_unsettled_usage": "stop campaign; no retry or admission; INCONCLUSIVE",
+  "on_overrun": "settle in full; stop search before compilation; no retry, feedback, hit or final eligibility",
+  "exclude": "verified infeasible only; spend decision, no attempt or exposure; prior costs remain",
+  "primary": "mean C(A)-C(R); paired t, two-sided Holm over six pairs; all 24 groups",
+  "design_common_sha256": "33d6d74c0bb712e3896a738cdf7d0a69a8a436d84b4fdb057e665f3482dbd219",
+  "design_script_sha256": "db0460abb6669f2e179553c61de5fba0363548fe8ea642f8cc358322b854a536",
+  "input_tree_sha256": "cfc83f224d4c330604a986bc3139dea527d062a7c824d2987813706c75d0fd39",
+  "pilot_zip_sha256": "e249d02bb4caa6bfc6c8ebfb17c3f701998310b0d4a26e6099052027cf9217a3",
+  "calibration": {
+    "platform": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "python": "3.12.11",
+      "memory_MiB": 65536,
+      "count": 1,
+      "model": "MetaX C550",
+      "driver": "3.100.1",
+      "maca": "3.10.2.6"
+    },
+    "runtime": {
+      "torch": "2.10.0+metax3.10.2.6",
+      "device": "MetaX C550",
+      "tf32": false
+    },
+    "exclusive": true,
+    "operator": "Yuanming-Wang",
+    "lease_seconds": 7200,
+    "model_requests": 0,
+    "seeds": [
+      300000000,
+      300010000,
+      300020000,
+      300030000,
+      300040000,
+      300050000,
+      300060000,
+      300070000,
+      300080000,
+      300090000,
+      300100000,
+      300110000,
+      300120000,
+      300130000,
+      300140000,
+      300150000,
+      300160000,
+      300170000,
+      300180000,
+      300190000,
+      300200000
+    ],
+    "aa_pairs": 20,
+    "candidates": 1,
+    "historical_only": {
+      "aa": {
+        "pairs": 20,
+        "timed_calls_per_pair": 72,
+        "all_calls_per_pair": 112,
+        "device_wall_seconds": 212.756856,
+        "max_seconds": 17.388779
+      },
+      "final": {
+        "pairs": 1,
+        "timed_calls_per_pair": 240,
+        "all_calls_per_pair": 290,
+        "device_wall_seconds": 28.513515,
+        "max_seconds": 28.513515
+      }
+    }
+  },
+  "formal_search_preview": {
+    "authorized": false,
+    "provider_bounds_verified": false,
+    "receipts_verified": false,
+    "cli_sha256": "87e0cb6ae0f4775da388cd3043f4d8097ef961dcddbf55fe90bc61ffc3f57a30",
+    "cli_args": [
+      "-p",
+      "--bare",
+      "--no-session-persistence",
+      "--strict-mcp-config",
+      "--setting-sources",
+      "",
+      "--tools",
+      "",
+      "--max-turns",
+      "1",
+      "--model",
+      "glm-5.4",
+      "--system-prompt",
+      "You are a PyTorch inference engineer. Only solve the coding task in the user message. Use no tools. Return only the requested JSON.",
+      "--output-format",
+      "stream-json",
+      "--verbose",
+      "--include-partial-messages"
+    ],
+    "cli_env": {
+      "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+      "DISABLE_AUTOUPDATER": "1",
+      "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "13000",
+      "CLAUDE_CODE_MAX_RETRIES": "0",
+      "CLAUDE_CODE_MAX_TURNS": "1",
+      "API_TIMEOUT_MS": "160000",
+      "ANTHROPIC_DEFAULT_HAIKU_MODEL": "glm-5.4",
+      "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5.4",
+      "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-5.4"
+    },
+    "endpoint": "https://open.bigmodel.cn/api/anthropic",
+    "prompt": "Optimize the supplied PyTorch BF16 denoiser on a MetaX C550. Reduce latency from the shared checkpoint by 30% early, then maximize speed within 24 points and 8 attempts. A request includes prefill, 8 Euler steps and trajectory outputs. The three measured shapes have 32+96,64+192,96+384 tokens, widths 256,384,512 and 2/3/4 layers. Speedup is the geometric mean of paired per-shape median ratios. All five cases must pass FP32 trajectory checks. Only measured gains strictly above epsilon replace the incumbent. Inputs and outputs including reasoning cost 4.6 and 16 standard points per 10000 tokens respectively.\nChoose ONE offered direction and one listed legal string. It replaces only that direction's changes, preserving all others. You choose the edit program. A fixed compiler implements it. Reply only with a JSON object with arm (exact name), edits (legal string), and note (brief technical justification under 25 words).",
+    "prompt_builder_sha256": "a87ceca9f610a4e7a287612b9169168342e69b56d076cfefe921acbac653e266",
+    "units_per_point": 100000,
+    "request_units": 2356000,
+    "search_units": 4800000,
+    "arm_units": 115200000,
+    "total_units": 460800000,
+    "retry": "same decision, before admission only; settle each request; no post-admission retry",
+    "truncated": "settle, count by arm, never compile",
+    "remaining": "min(search, arm, total, five-hour, weekly balances in integer units)"
+  }
+}

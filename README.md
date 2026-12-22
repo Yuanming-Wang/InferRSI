@@ -2,20 +2,35 @@
 
 [验收单 #1527](https://github.com/InferMatrixLab/InferRSI/issues/1527) · [已确认的四臂设计](https://github.com/InferMatrixLab/InferRSI/issues/1527#issuecomment-7937046326)
 
-仓外驱动使用独立 Git 版本。计划、旧证据、驱动和未来实测结果分别保留。当前阶段只请求无模型校准。任何旧数据回放或 CPU 检查都不构成新的设备测量。
+本分支用于复核仓外实验，当前只申请无模型校准。代码、计划和历史测量均不代表上卡许可或新结果。校准驱动固定在 [e2623864](https://github.com/Yuanming-Wang/InferRSI/tree/e2623864585f9d02275d8a22faf6dfeb0c5bcbdf)。分支在此基础上增加离线复核材料。设备与控制端都使用上述原始提交。
 
 ## 无资源复核
 
-准备 [试点 ZIP](https://github.com/user-attachments/files/36427388/metax-ucb-evidence.zip) 和 [验收正文附录](https://github.com/InferMatrixLab/InferRSI/issues/1527#offline-replay) 的 `review1527.py`。两份输入在运行前按 SHA-256 校验。使用干净检出、Git 和 Python 3.13，保留 LF。项目外提供两个输入文件。生成目录不可覆盖。
+把[试点 ZIP](https://github.com/user-attachments/files/36427388/metax-ucb-evidence.zip) 放在本分支检出的上级目录。使用 Git 和 CPython 3.13，保留 LF。下列命令从本分支根目录运行，要求相邻的 `c550-runtime` 目录尚不存在。离线脚本不访问远端、模型或设备。
 
 ```sh
-python -B prepare.py ../metax-ucb-evidence.zip ../review1527.py
-python -B test_calibration.py ../metax-ucb-evidence.zip --cpu
+git worktree add --detach ../c550-runtime e2623864585f9d02275d8a22faf6dfeb0c5bcbdf
+python -B -X utf8 ../c550-runtime/prepare.py ../metax-ucb-evidence.zip review/review1527.py
+python -I -B -S -X utf8 review/check_plan.py ../c550-runtime ../metax-ucb-evidence.zip
+python -B -X utf8 ../c550-runtime/test_calibration.py ../metax-ucb-evidence.zip
 ```
 
-第二步加 `--cpu` 时需要本机 CPU PyTorch。离线重放仅用原始设备记录，检查计时顺序、5 个用例的完整轨迹、20 对自比、停滞窗口、唯一指定候选与旧版 α 选择。命中位置、ε 和加速比不作为本轮的校准结果。
+最后一步可加 `--cpu`，需本机 CPU PyTorch。它额外检查起点和候选的五个用例。离线重放检查全部 21 份历史计时、轨迹、停滞窗口和 α 选择，并拒绝篡改轨迹和改变窗口的反例。
+
+- [review/review1527.py](review/review1527.py) 原样保存已评审的 v2 脚本。`inputs/plan` 是其历史设计输入，仅用于重建和校验。未绑定驱动的旧配置不用于上卡授权。
+- [plan/common.json](plan/common.json) 绑定实际驱动、输入树、资源、历史计时依据与正式阶段的配置预览。四臂文件只重绑共享摘要，选择器和组表不变。`check_plan.py` 在指定检出中重建并逐字节比较六份计划文件，随后用合成回执跑四臂边界测试。可在命令末尾追加一个不存在的新目录以另存重建结果。
+- [test_wire.py](test_wire.py) 另需与清单 SHA-256 相符的本地 Claude Code 可执行文件。它只连接回环模拟服务。客户端限制不能证明实际服务端硬界和回执可恢复性。正式阶段仍需独立放行。
 
 ## 阶段一 · 单卡无模型校准
+
+以下仅说明获准后的操作。实际运行时从干净的 `e2623864` 检出启动。逐项核对授权人、范围、租约、设备独占状态与清理时间。脚本校验链接格式，不能判断评论是否批准。未获明确许可、准备超时或来不及清理时停止。
+
+| 测量 | 每个计分尺寸、每侧 | 每对计时调用 | 每对全部调用 | 旧包设备端累计 |
+| --- | --- | ---: | ---: | ---: |
+| 20 对起点自比 | 2 预热，4 块 × 3 次 | 72 | 112 | 212.76 秒 |
+| 1 对指定候选复测 | 3 预热，8 块 × 5 次 | 240 | 290 | 28.51 秒 |
+
+总计 1,680 次计时，连同五例预热、正确性和换权重复核共 2,530 次调用。历史 `device_wall` 合计约 241.27 秒。租约规划给准备和环境检查 30 分钟，自比与复测 45 分钟，导出核验和清理 30 分钟，余量 15 分钟。实际按租期计，预留清理窗口，最晚租约第 75 分钟结束测量。禁止借用四臂预算。
 
 - 申请人自行租用并承担费用。单张独占 MetaX C550 64 GiB，Linux x86-64，驱动 3.100.1，MACA 3.10.2.6，Python 3.12.11，PyTorch 2.10.0+metax3.10.2.6。BF16，关闭 TF32，6 个 CPU 参考线程。租约从实际开始时计，含环境核对、测量、导出与清理，上限 7,200 秒，0 次模型请求。
 - 设备与控制端应检出同一个完整提交，预置相同的 `inputs/`，无需传送历史原始请求。设备目录为 SSH 账号的 `~/c550-direction`，由控制端使用已核验主机身份的 SSH 别名和密钥认证。仅传经检查的编辑编号、种子、模式与提交号。每对测量分别开启新进程，临时目录用后清理，原始计时与验证记录回传控制端，记录归档后按租约释放设备。
